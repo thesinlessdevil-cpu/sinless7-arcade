@@ -1,0 +1,64 @@
+name: Arcade browser QA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Mobile browser smoke and manifest checks
+        run: |
+          python -m http.server 8765 > /tmp/arcade-server.log 2>&1 &
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright, expect
+          import time, urllib.request
+          url = 'http://localhost:8765/'
+          for i in range(20):
+              try:
+                  urllib.request.urlopen(url, timeout=1)
+                  break
+              except OSError:
+                  time.sleep(1)
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              context = browser.new_context(**p.devices['Galaxy S9+'])
+              page = context.new_page()
+              errors = []
+              page.on('pageerror', lambda error: errors.append(str(error)))
+              page.goto(url, wait_until='domcontentloaded')
+              expect(page.locator('#title')).to_have_text('SiNLESS7 Arcade')
+              games = page.locator('[data-go]').evaluate_all("(xs) => [...new Set(xs.map(x=>x.dataset.go))]")
+              for game in games:
+                  page.locator('[data-go="'+game+'"]:visible').first.click()
+                  expect(page.locator('body')).to_have_attribute('data-m', game)
+                  expect(page.locator('#m-'+game)).to_be_visible()
+                  page.locator('#back').click()
+                  expect(page.locator('body')).to_have_attribute('data-m', 'hub')
+                  print('Opened:', game, flush=True)
+              for game in ['hunt','wheel','sudoku','cross','chess','code','spot']:
+                  page.locator('[data-daily="'+game+'"]').click()
+                  expect(page.locator('#m-'+game)).to_be_visible()
+                  page.wait_for_timeout(350)
+                  page.locator('#back').click()
+                  expect(page.locator('#m-hub')).to_be_visible()
+                  print('Daily:', game, flush=True)
+              assert not errors, errors
+              # The app registers its worker only on HTTPS. Serve it via a browser
+              # HTTPS test origin in a separate CI check when certs are configured.
+              manifest = page.request.get(url+'manifest.webmanifest').json()
+              assert manifest['display'] == 'standalone'
+              for icon in manifest['icons']:
+                  assert page.request.get(url+icon['src']).ok
+              browser.close()
+          PY
