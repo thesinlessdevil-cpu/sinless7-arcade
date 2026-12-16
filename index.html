@@ -1208,7 +1208,7 @@ function mutate(e){
 const DEFS='<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a"/><stop offset="1" stop-color="#1b1446"/></linearGradient><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="300" height="220" fill="url(#skyg)"/>';
 function buildSpot(){
  const els=scene();
- const pool=shuffle(els.map((e,i)=>i).filter(i=>els[i].k!=='bld'||els[i].x>10));
+ const pool=shuffle(els.map((e,i)=>i).filter(i=>{const e=els[i],a=hit(e),b=hit(mutate(e));return (e.k!=='bld'||e.x>10)&&[a,b].every(h=>h.x>=10&&h.x<=290&&h.y>=10&&h.y<=205)}));
  const pick=[];let wins=0,stars=0,blds=0;
  for(const i of pool){const k=els[i].k;if(k==='win'&&wins>=2)continue;if(k==='star'&&stars>=1)continue;if(k==='bld'&&blds>=1)continue;
   const h=hit(els[i]);if(pick.some(j=>{const g=hit(els[j]);return Math.hypot(g.x-h.x,g.y-h.y)<28}))continue;
@@ -1315,7 +1315,7 @@ function toast(msg,btn,fn){const t=$('#toast');t.innerHTML='<span>'+esc(msg)+'</
 const pad2=n=>String(n).padStart(2,'0');
 const dayStr=(d=new Date())=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 const yday=()=>{const d=new Date();d.setDate(d.getDate()-1);return dayStr(d)};
-const dayNum=()=>{const d=new Date();return Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()/864e5)};
+const dayNum=()=>{const d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
 function dailyState(){const t=dayStr();if(!store.daily||store.daily.date!==t)store.daily={date:t,done:{}};return store.daily}
 function streakNow(){return store.lastDay===dayStr()||store.lastDay===yday()?store.streak||0:0}
 const DAILY=['hunt','wheel','sudoku','cross','chess','code','spot'];
@@ -1353,7 +1353,7 @@ const wpts=w=>(w.length===4?1:w.length)+(isPg(w)?7:0);
 async function buildWheel(daily){
  W.daily=!!daily;$('#wMsg').textContent='Loading words…';
  try{await loadWords()}catch(e){$('#wMsg').textContent='The word list did not load. Check your connection, then tap New wheel.';return}
- withSeed(daily?'wheel'+dayStr():null,()=>{
+ withSeed(daily?'wheel'+({"2027-01-20":"2027-01-20-r1","2027-02-24":"2027-02-24-r1","2027-02-25":"2027-02-25-r1","2027-03-25":"2027-03-25-r1","2027-04-08":"2027-04-08-r1","2027-05-14":"2027-05-14-r1","2027-06-08":"2027-06-08-r1","2027-06-11":"2027-06-11-r1","2027-06-16":"2027-06-16-r1"}[dayStr()]||dayStr()):null,()=>{
   let best=null;
   for(let t=0;t<60;t++){
    const p=W.P[R()*W.P.length|0],set=[...new Set(p)],pool=W.V.filter(w=>{for(const ch of w)if(!set.includes(ch))return false;return true});
