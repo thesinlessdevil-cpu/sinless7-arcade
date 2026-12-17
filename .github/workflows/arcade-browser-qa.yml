@@ -116,3 +116,31 @@ jobs:
               assert hashlib.sha256(actual).digest()==hashlib.sha256(pathlib.Path(name).read_bytes()).digest(), 'Live file differs: '+name
               print('Live verified:',name,flush=True)
           PY
+      - name: Verify website and Channel Arcade integration
+        run: |
+          python - <<'PY'
+          import urllib.request
+          from html.parser import HTMLParser
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag=='a': self.links.append(dict(attrs).get('href',''))
+          base='https://www.sinless7.com'
+          for path in ['/', '/channel']:
+              with urllib.request.urlopen(base+path,timeout=30) as r:
+                  parser=Links()
+                  parser.feed(r.read().decode('utf-8'))
+              assert '/arcade' in parser.links, 'Arcade link absent from '+path
+              print('Arcade link verified:',path,flush=True)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          try:
+              urllib.request.build_opener(NoRedirect()).open(base+'/arcade',timeout=30)
+              raise AssertionError('Expected Arcade redirect')
+          except urllib.error.HTTPError as e:
+              assert e.code==302 and e.headers['Location']=='https://thesinlessdevil-cpu.github.io/sinless7-arcade/'
+          print('Shared Arcade redirect verified',flush=True)
+          PY
