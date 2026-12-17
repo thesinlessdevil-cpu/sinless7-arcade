@@ -60,3 +60,59 @@ jobs:
                   assert page.request.get(url+icon['src']).ok
               browser.close()
           PY
+      - name: HTTPS service worker and offline regression
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/arcade-key.pem -out /tmp/arcade-cert.pem -days 1 -subj /CN=localhost >/dev/null 2>&1
+          python - <<'PY' >/tmp/arcade-https.log 2>&1 &
+          import http.server, ssl
+          server = http.server.ThreadingHTTPServer(('127.0.0.1', 8766), http.server.SimpleHTTPRequestHandler)
+          tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          tls.load_cert_chain('/tmp/arcade-cert.pem', '/tmp/arcade-key.pem')
+          server.socket = tls.wrap_socket(server.socket, server_side=True)
+          server.serve_forever()
+          PY
+          python - <<'PY'
+          import time, ssl, urllib.request
+          from playwright.sync_api import sync_playwright, expect
+          url = 'https://localhost:8766/'
+          for _ in range(30):
+              try:
+                  urllib.request.urlopen(url, context=ssl._create_unverified_context(), timeout=1)
+                  break
+              except OSError:
+                  time.sleep(1)
+          with sync_playwright() as p:
+              browser = p.chromium.launch(args=['--ignore-certificate-errors'])
+              context = browser.new_context(ignore_https_errors=True, viewport={'width':412,'height':915}, is_mobile=True, has_touch=True)
+              page = context.new_page()
+              page.goto(url, wait_until='domcontentloaded')
+              page.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.controller !== null", timeout=30000)
+              assert page.evaluate("caches.keys().then(k=>k.includes('sl7-arcade-v2'))")
+              assert page.evaluate("caches.open('sl7-arcade-v2').then(async c=>{for(const p of ['index.html','words.json','clues.json','chess.js','chess-puzzles.json','icon-maskable-512.png']) if(!await c.match(p))return false;return true})")
+              context.set_offline(True)
+              page.reload(wait_until='domcontentloaded')
+              expect(page.locator('#title')).to_have_text('SiNLESS7 Arcade')
+              for game in ['hunt','wheel','sudoku','cross','chess','code','spot']:
+                  page.locator('[data-daily="'+game+'"]').click()
+                  expect(page.locator('#m-'+game)).to_be_visible()
+                  page.wait_for_timeout(500)
+                  page.locator('#back').click()
+                  expect(page.locator('#m-hub')).to_be_visible()
+                  print('Offline daily:',game,flush=True)
+              for name in ['words.json','clues.json','chess-puzzles.json']:
+                  assert page.evaluate("(n)=>fetch(n).then(r=>r.json()).then(x=>!!x)",name)
+              print('HTTPS cache and offline reload passed',flush=True)
+              browser.close()
+          PY
+      - name: Check deployed Pages files
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, urllib.request
+          base = 'https://thesinlessdevil-cpu.github.io/sinless7-arcade/'
+          for name in ['index.html','sw.js','manifest.webmanifest','words.json','clues.json','chess-puzzles.json']:
+              req = urllib.request.Request(base+name+'?qa=20261217',headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=30) as r:
+                  actual=r.read()
+              assert hashlib.sha256(actual).digest()==hashlib.sha256(pathlib.Path(name).read_bytes()).digest(), 'Live file differs: '+name
+              print('Live verified:',name,flush=True)
+          PY
