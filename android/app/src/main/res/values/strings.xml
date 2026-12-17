@@ -1,0 +1,4 @@
+<resources>
+  <string name="launch_url" translatable="false">https://arcade.sinless7.com/</string>
+  <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://arcade.sinless7.com\"}}]</string>
+</resources>
