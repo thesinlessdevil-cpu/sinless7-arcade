@@ -1,0 +1,26 @@
+name: Arcade web regression
+on:
+  push:
+    branches: [chatgpt/arcade-offline-visibility-20261218]
+  pull_request:
+    paths:
+      - index.html
+      - sw.js
+      - 'qa/**'
+      - '.github/workflows/arcade-web-qa.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false sharp@0.35.6 playwright@1.62.1
+      - run: node qa/test-cache.mjs
+      - run: node qa/spot-audit.cjs
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/browser-smoke.cjs
