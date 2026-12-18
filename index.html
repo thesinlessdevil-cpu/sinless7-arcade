@@ -12,7 +12,7 @@
 <meta name="claude:search" content="A neon puzzle and board game arcade for phones in the spirit of a classic puzzle magazine, with a daily issue, streaks and a horror story mode that unlocks as you win. Games include a word search, a seven-letter word wheel, Codebreaker, spot the difference, Sudoku with Gurmukhi numerals, Connect 4 against a devil with curses, and snakes and ladders with Fate cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Exo+2:wght@400;600;700&family=Creepster&family=Yatra+One&family=Audiowide&family=Noto+Sans+Gurmukhi:wght@500;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Exo+2:wght@400;600;700&family=Creepster&family=Yatra+One&family=Audiowide&family=Noto+Sans+Gurmukhi:wght@500;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 @property --mx{syntax:'<percentage>';inherits:true;initial-value:50%}
 @property --my{syntax:'<percentage>';inherits:true;initial-value:50%}
@@ -1191,7 +1191,7 @@ function draw(e){
   case'star':return`<circle cx="${e.x}" cy="${e.y}" r="${e.r}" fill="${e.f}"/>`;
   case'moon':return`<circle cx="${e.x}" cy="${e.y}" r="${e.r}" fill="${e.f}" filter="url(#gl)"/><circle cx="${e.x-5}" cy="${e.y-3}" r="3" fill="#000" opacity=".12"/>`;
   case'ufo':return`<ellipse cx="${e.x}" cy="${e.y}" rx="14" ry="4" fill="#9b6bff"/><ellipse cx="${e.x}" cy="${e.y-3}" rx="6" ry="4" fill="#3cf2ff" opacity=".8"/><path d="M${e.x-6} ${e.y+3} L${e.x-14} ${e.y+30} L${e.x+14} ${e.y+30} L${e.x+6} ${e.y+3}Z" fill="#3cf2ff" opacity=".18"/>`;
-  case'bld':return`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h+20}" fill="${e.f}"/>`;
+  case'bld':return`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h+20}" fill="${e.f}"/>${e.raised?`<rect x="${e.x+2}" y="${e.y+2}" width="${e.w-4}" height="3" rx="1" fill="#547ea2"/>`:''}`;
   case'win':return`<rect x="${e.x}" y="${e.y}" width="5" height="7" rx="1" fill="${e.f}"/>`;
   case'ant':return`<line x1="${e.x}" y1="${e.y}" x2="${e.x}" y2="${e.y-e.h}" stroke="#5b6b9a" stroke-width="1.4"/><circle cx="${e.x}" cy="${e.y-e.h}" r="2" fill="#ff7ad9"/>`;
   case'sign':return`<rect x="${e.x}" y="${e.y}" width="26" height="13" rx="3" fill="none" stroke="${e.f}" stroke-width="1.4" filter="url(#gl)"/><text x="${e.x+13}" y="${e.y+10}" text-anchor="middle" font-family="Orbitron" font-weight="700" font-size="9" fill="${e.f}">S7</text>`;
@@ -1202,17 +1202,38 @@ function hit(e){
 }
 function mutate(e){
  const m={...e};
- switch(e.k){case'star':case'ant':m.hide=true;break;case'moon':m.f='#ffd23c';break;case'ufo':m.hide=false;break;case'bld':m.y-=20;m.h+=20;break;case'win':m.f=e.f==='#1c2550'?'#ffd23c':'#1c2550';break;case'sign':m.f='#3cff9e';break}
+ switch(e.k){case'star':case'ant':m.hide=true;break;case'moon':m.f='#ffd23c';break;case'ufo':m.hide=false;break;case'bld':m.y-=20;m.h+=20;m.raised=true;break;case'win':m.f=e.f==='#1c2550'?'#ffd23c':'#1c2550';break;case'sign':m.f='#3cff9e';break}
  return m;
 }
 const DEFS='<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a"/><stop offset="1" stop-color="#1b1446"/></linearGradient><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="300" height="220" fill="url(#skyg)"/>';
 function buildSpot(){
  const els=scene();
- const pool=shuffle(els.map((e,i)=>i).filter(i=>{const e=els[i],a=hit(e),b=hit(mutate(e));return (e.k!=='bld'||e.x>10)&&[a,b].every(h=>h.x>=10&&h.x<=290&&h.y>=10&&h.y<=205)}));
+ const buildings=els.filter(e=>e.k==='bld'),moon=els.find(e=>e.k==='moon'),sign=els.find(e=>e.k==='sign');
+ // Sky features must clear even raised roofs; windows must clear foreground signs.
+ const clearSky=(x,y,r)=>buildings.every(b=>x+r<b.x||x-r>b.x+b.w||y+r<b.y-20);
+ const target=e=>{const a=hit(e),b=hit(mutate(e));return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:Math.max(a.r,b.r)}};
+ const pool=shuffle(els.map((e,i)=>i).filter(i=>{
+  const e=els[i],a=hit(e),b=hit(mutate(e));
+  if(![a,b].every(h=>h.x>=10&&h.x<=290&&h.y>=10&&h.y<=205))return false;
+  if(e.k==='bld')return e.x>10&&e.x+e.w<300;
+  if(e.k==='star')return e.r>=1.5&&clearSky(e.x,e.y,e.r+2)&&Math.hypot(e.x-moon.x,e.y-moon.y)>moon.r+e.r+5;
+  if(e.k==='moon')return clearSky(e.x,e.y,e.r+3);
+  if(e.k==='ufo')return clearSky(e.x,e.y+12,19);
+  if(e.k==='win')return e.x+5<sign.x-3||e.x>sign.x+29||e.y+7<sign.y-3||e.y>sign.y+16;
+  return true;
+ }));
  const pick=[];let wins=0,stars=0,blds=0;
- for(const i of pool){const k=els[i].k;if(k==='win'&&wins>=2)continue;if(k==='star'&&stars>=1)continue;if(k==='bld'&&blds>=1)continue;
-  const h=hit(els[i]);if(pick.some(j=>{const g=hit(els[j]);return Math.hypot(g.x-h.x,g.y-h.y)<28}))continue;
-  pick.push(i);if(k==='win')wins++;if(k==='star')stars++;if(k==='bld')blds++;if(pick.length===5)break}
+ function select(maxWindows){
+  for(const i of pool){
+   if(pick.includes(i))continue;
+   const k=els[i].k;if(k==='win'&&wins>=maxWindows)continue;if(k==='star'&&stars>=1)continue;if(k==='bld'&&blds>=1)continue;
+   const h=target(els[i]);if(pick.some(j=>{const g=target(els[j]);return Math.hypot(g.x-h.x,g.y-h.y)<Math.max(28,g.r+h.r+8)}))continue;
+   pick.push(i);if(k==='win')wins++;if(k==='star')stars++;if(k==='bld')blds++;if(pick.length===5)return;
+  }
+ }
+ select(2);if(pick.length<5)select(5);
+ // Reuse the seeded random stream if a crowded layout cannot yield five targets.
+ if(pick.length<5)return buildSpot();
  const B=els.map((e,i)=>pick.includes(i)?mutate(e):e);
  S.els=els;S.diffs=pick.map(i=>{const a=hit(els[i]),b=hit(B[i]);return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,r:Math.max(a.r,b.r),got:false}});
  const svg=arr=>`<svg viewBox="0 0 300 220" role="img" aria-label="Night city scene">${DEFS}${arr.map(draw).join('')}<rect y="205" width="300" height="15" fill="#070a18"/><g class="mk"></g></svg>`;

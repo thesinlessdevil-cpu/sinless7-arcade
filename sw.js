@@ -1,4 +1,5 @@
-const C='sl7-arcade-v2';
+const C='sl7-arcade-v3';
+const CACHE_LIMIT_MS=1200;
 const FILES=['./','./index.html','./words.json','./clues.json','./chess.js','./chess-puzzles.json','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
 const urls=new Set(FILES.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
@@ -9,9 +10,16 @@ self.addEventListener('fetch',e=>{
  if(req.mode!=='navigate'&&!urls.has(url.href))return;
  e.respondWith((async()=>{
   const c=await caches.open(C);
-  try{const res=await fetch(req,{cache:'no-cache'});if(res.ok){await c.put(req,res.clone());return res;}if(res.status<500)return res;}catch(_){}
-  const cached=await c.match(req);if(cached)return cached;
-  if(req.mode==='navigate'){const home=await c.match(new URL('./index.html',self.registration.scope).href);if(home)return home;}
+  const cached=await c.match(req)||(req.mode==='navigate'?await c.match(new URL('./index.html',self.registration.scope).href):null);
+  // A connected device may still be unable to reach the server. Never let a
+  // stalled request indefinitely block a previously cached game or launch.
+  const controller=new AbortController();let timer;
+  try{
+   const refresh=(async()=>{const res=await fetch(req,{cache:'no-cache',signal:controller.signal});if(res.ok){await c.put(req,res.clone());return res;}if(res.status<500)return res;return null;})();
+   const res=cached?await Promise.race([refresh,new Promise(resolve=>{timer=setTimeout(()=>{controller.abort();resolve(null);},CACHE_LIMIT_MS)})]):await refresh;
+   if(res)return res;
+  }catch(_){}finally{if(timer)clearTimeout(timer)}
+  if(cached)return cached;
   return new Response('Offline',{status:503,statusText:'Offline'});
  })());
 });
