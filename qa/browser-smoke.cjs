@@ -56,7 +56,9 @@ const daily=['hunt','wheel','sudoku','cross','chess','code','spot'];
        if(mobile)await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
        await page.waitForFunction(i=>document.querySelector('#sProg').textContent===i+'/5',i);
      }
-     assert(await page.locator('#win').isVisible());
+     await page.locator('#win').waitFor({state:'visible'});
+     assert.equal(await page.locator('#wt').innerText(),'Sharp eyes');
+     console.log('PASS',viewport.width,'five Spot It targets and win dialog');
      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('sl7wh')).daily.done.spot),true);
      // Restart with no network, then reopen each daily using the cache.
      await context.setOffline(true);
