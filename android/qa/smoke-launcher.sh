@@ -9,7 +9,10 @@ adb install -r "$apk"
 browser="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://thesinlessdevil-cpu.github.io/sinless7-arcade/ | tr -d '\r' | tail -1)"
 [[ "$browser" == */* ]] || { echo "No HTTPS browser on emulator: $browser" >&2; exit 1; }
 echo "HTTPS handler: $browser"
+browser_pkg="${browser%%/*}"
 for attempt in 1 2 3; do
+  # Test a genuine cold launch, including the browser task from the previous run.
+  adb shell am force-stop "$browser_pkg"
   adb shell am force-stop "$pkg"
   adb logcat -b all -c
   result="$(adb shell am start -W -n "$component")"
