@@ -1,5 +1,5 @@
 # Arcade release preparation (private working draft)
-Package: com.sinless7.arcade. Version 1.0.0 (proposed).
+Package: com.sinless7.arcade. Version 1.0.1 (candidate).
 Current web game: https://thesinlessdevil-cpu.github.io/sinless7-arcade/
 Release origin: https://arcade.sinless7.com/ (not yet provisioned).
 ## Store listing draft
@@ -17,3 +17,6 @@ Source inspection: browser localStorage key sl7wh stores game progress/settings;
 - Obtain actual gameplay screenshots and feature graphic; content rating questionnaire must reflect horror mode.
 - Audit third-party licences and provider disclosures; privacy policy and data safety declarations must match shipped app.
 - Obtain developer registration, final signing configuration, store submission and approval separately. No public upload, paid services, or production signing keys generated here.
+
+## Android startup regression
+The 1.0.0 preview could crash because Android Browser Helper 2.8.0 changes the enabled state of ManageDataLauncherActivity at launch, but the app manifest did not register the activity. 1.0.1 registers the private management activity and matching variant launch URL. The source and packaged manifest contract checks, and three cold starts on an Android API 36 emulator, must pass before distributing a corrected preview. Compare the new APK signer with the original preview signer before instructing a device update; a different signer cannot update that installation in place. Never uninstall the working web app or clear browser site data. The actual Galaxy S24 Ultra Android 17 check is still a separate gate.
