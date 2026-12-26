@@ -1,0 +1,57 @@
+plugins { id 'com.android.application' }
+def gameFiles = [
+    'index.html','words.json','clues.json','chess.js','chess-puzzles.json',
+    'manifest.webmanifest','sw.js','icon-192.png','icon-512.png','icon-maskable-512.png',
+    'credits-chessjs.txt','credits-wordlist.txt','README.txt'
+]
+def gameRoot = rootProject.projectDir.parentFile
+def packagedAssets = layout.buildDirectory.dir('generated/arcade-assets')
+def packagedRes = layout.buildDirectory.dir('generated/arcade-res')
+android {
+    namespace 'com.sinless7.arcade'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.sinless7.arcade'
+        minSdk 28
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        manifestPlaceholders = [appLabel:'SiNLESS7 Arcade']
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.qa'
+            versionNameSuffix '-qa'
+            manifestPlaceholders = [appLabel:'SiNLESS7 Arcade QA']
+        }
+        release {
+            minifyEnabled false
+            debuggable false
+        }
+    }
+    sourceSets.main.assets.srcDir(packagedAssets)
+    sourceSets.main.res.srcDir(packagedRes)
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.register('copyArcadeAssets', Sync) {
+    from(gameRoot) { include gameFiles }
+    into(packagedAssets)
+    doFirst {
+        gameFiles.each { if (!new File(gameRoot,it).isFile()) throw new GradleException("Missing Arcade asset: "+it) }
+    }
+}
+tasks.register('copyArcadeIcon', Sync) {
+    from(new File(gameRoot,'icon-512.png')) { rename { 'arcade_icon.png' } }
+    into(packagedRes.map { it.dir('drawable-nodpi') })
+}
+tasks.named('preBuild').configure { dependsOn('copyArcadeAssets','copyArcadeIcon') }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
